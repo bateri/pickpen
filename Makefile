@@ -1,7 +1,7 @@
 # pickpen is one native file: a Rust program with its view (src/view/, a page of pencere's kit, and
 # src/assets/) carried in it. The gate and the steps of a release are here; RELEASING.md says in what
 # order and why.
-.PHONY: check fmt lint pencere-src pencere pencere-test fake-host pencere-ref build dev test test-program test-page test-reading test-binary test-tools dist sums release-prepare release publish demo
+.PHONY: check fmt lint pencere-src pencere pencere-test fake-host pencere-ref pencere-dir build dev test test-program test-page test-reading test-binary test-tools dist sums release-prepare release publish demo
 
 # pencere is what pickpen is built with, and tested with: the `pencere` crate the program is built
 # on, and from the same pencere, its `pencere` command (the Lua runner the view's tests run in, and
@@ -13,14 +13,18 @@
 #
 # The command, the stand-in and the prelude come from one checkout of pencere, PENCERE_SRC, built
 # there by `make pencere`, which the steps that need them run first. By default it is pencere at
-# that ref, fetched into .cache/pencere, so the gate holds pickpen to the pencere it is built with
-# and to nothing else, on any machine. To work against another checkout, a pencere you are
+# that ref, fetched into PENCERE_CACHE (below), so the gate holds pickpen to the pencere it is built
+# with and to nothing else, on any machine. To work against another checkout, a pencere you are
 # changing, say so; one that is not at Cargo.lock's ref is said to be so:
 #
 #   make dev PENCERE_SRC=../pencere
 # The ref is the commit Cargo.lock takes it at, or the tag of the crates' release it takes.
 PENCERE_REF = $(shell awk '/^name = "pencere"$$/ { getline v; getline s; gsub(/version = |"/, "", v); if (s ~ /^source = "registry/) print "crates-v" v; else { sub(/.*\#/, "", s); sub(/"$$/, "", s); print s } exit }' Cargo.lock)
-PENCERE_CACHE = .cache/pencere
+# Every pen, and every worktree of one, built on the same ref shares one checkout of pencere and its
+# target, in PENCERE_HOME (~/.cache/pencere-build, or under XDG_CACHE_HOME): a folder for each ref,
+# made whole once and never changed after. Cargo locks a target that two builds share.
+PENCERE_HOME ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/pencere-build
+PENCERE_CACHE = $(PENCERE_HOME)/$(PENCERE_REF)
 PENCERE_SRC ?= $(PENCERE_CACHE)
 PENCERE ?= $(PENCERE_SRC)/target/release/pencere
 FAKE_HOST ?= $(PENCERE_SRC)/target/debug/pencere-fake-host
@@ -42,19 +46,26 @@ lint:
 	$(STYLUA) --check src/view test/lua
 	cargo clippy --locked --all-targets -- -D warnings
 
-# pencere-src makes PENCERE_SRC ready: fetched at Cargo.lock's ref when it is the cache, so that the
-# command and the stand-in terminal built there are the pencere its prelude is. The cache is one
-# checkout, moved to another ref when Cargo.lock moves, so that cargo builds again only what changed.
+# pencere-src makes PENCERE_SRC ready: fetched at Cargo.lock's ref when it is the cache. The fetch
+# is made in a folder of its own and moved to PENCERE_CACHE when it is whole, so that two pens that
+# fetch the same ref together cannot spoil it: the one that is late throws its copy away.
 pencere-src:
 	@command -v cargo >/dev/null || { echo "pencere: cargo is not installed: pencere is built from its source (https://rustup.rs)"; exit 1; }
 	@ref="$(PENCERE_REF)"; test -n "$$ref" || { echo "pencere: Cargo.lock takes no pencere"; exit 1; }; \
 	if [ "$(PENCERE_SRC)" = "$(PENCERE_CACHE)" ]; then \
-		if [ "$$(cat $(PENCERE_CACHE).ref 2>/dev/null)" != "$$ref" ]; then \
+		if [ ! -f "$(PENCERE_CACHE)/.git/pencere-fetched" ]; then \
+			[ ! -e "$(PENCERE_CACHE)" ] || { echo "pencere: $(PENCERE_CACHE) was not fetched whole: remove it"; exit 1; }; \
 			echo "pencere: fetching $(PENCERE_GIT) at $$ref into $(PENCERE_CACHE)"; \
-			{ test -d "$(PENCERE_CACHE)/.git" || git init -q "$(PENCERE_CACHE)"; } && \
-			git -C "$(PENCERE_CACHE)" fetch -q --depth 1 "$(PENCERE_GIT)" "$$ref" && \
-			git -C "$(PENCERE_CACHE)" checkout -q --detach --force FETCH_HEAD && \
-			echo "$$ref" > "$(PENCERE_CACHE).ref" || exit 1; \
+			mkdir -p "$(PENCERE_HOME)" && tmp=$$(mktemp -d "$(PENCERE_HOME)/.fetch.XXXXXX") || exit 1; \
+			trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
+			git init -q "$$tmp" && \
+			git -C "$$tmp" fetch -q --depth 1 "$(PENCERE_GIT)" "$$ref" && \
+			git -C "$$tmp" checkout -q --detach FETCH_HEAD && \
+			echo "$$ref" > "$$tmp/.git/pencere-fetched" || exit 1; \
+			if [ ! -f "$(PENCERE_CACHE)/.git/pencere-fetched" ]; then \
+				mv "$$tmp" "$(PENCERE_CACHE)" || exit 1; \
+				rm -rf "$(PENCERE_CACHE)/$${tmp##*/}"; \
+			fi; \
 		fi; \
 	else \
 		head=$$(git -C "$(PENCERE_SRC)" rev-parse HEAD 2>/dev/null); \
@@ -74,6 +85,10 @@ fake-host: pencere-src
 # pencere-ref says which pencere Cargo.lock takes.
 pencere-ref:
 	@echo "$(PENCERE_REF)"
+
+# pencere-dir says where the checkout of that pencere and its target are, fetched yet or not.
+pencere-dir:
+	@echo "$(PENCERE_CACHE)"
 
 # build makes dist/pickpen, the program for this machine.
 build:

@@ -228,8 +228,9 @@ make check          # formatting and clippy, the build, the program's tests, the
 
 `make check` needs Rust 1.99 or later, StyLua (`cargo install stylua --locked --features luau`)
 and Node 22. pencere is the one `Cargo.lock` takes: `make dev` and the tests fetch it at that
-commit or release into `.cache/pencere` and build its command and its stand-in terminal there, the
-first time and when it moves. To work against a pencere you are changing, name it:
+commit or release into `~/.cache/pencere-build/<commit>` (`make pencere-dir` says where) and build
+its command and its stand-in terminal there, the first time and when it moves; every pen and
+worktree on the same commit shares that checkout and build. To work against a pencere you are changing, name it:
 `make dev PENCERE_SRC=../pencere`. `make demo` writes the inputs of `demo/` — made-up pods,
 processes, an access log, servers and commits — the same every time.
 
