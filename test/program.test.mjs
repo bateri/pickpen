@@ -197,6 +197,23 @@ test("the view is told the command line, and the rows so far", () => {
   assert.match(boot.summary.placeholder, /STATUS=Running, AGE<1h/);
 });
 
+test("a view that begins again is told the query and the order as they were left", () => {
+  const { log } = pane(`pickpen --query web --sort NAME ${q(`${DEMO}pods.txt`)}`, [
+    ["boot", {}],
+    ["query", { query: "api" }],
+    ["order", { column: 4, descending: true }],
+    // The terminal is started anew over the program that ran on: its view boots again.
+    ["boot", {}],
+    ["cancel", {}],
+  ]);
+  const [first, , , again] = results(log);
+  assert.equal(first.query, "web");
+  assert.deepEqual(first.order, { column: 0, descending: false });
+  assert.equal(again.query, "api");
+  assert.deepEqual(again.order, { column: 4, descending: true });
+  assert.ok(again.summary.shown > 0 && again.summary.shown < again.summary.total);
+});
+
 for (const [file, where, extra] of [
   ["pods.txt", "STATUS!=Running AGE<1h", ["--field", "NAME"]],
   ["pods.txt", "^web | ^worker | ^api !^running$", ["--field", "NAME"]],

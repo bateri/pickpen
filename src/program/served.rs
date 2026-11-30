@@ -3,7 +3,8 @@
 //! The view holds where the person is and asks for the rows in sight; what needs every row (the
 //! filter, the order, the marks, a column's counts, what goes out) is done here. Its calls:
 //!
-//! - `boot`: how the command line set the view up, and the rows so far
+//! - `boot`: how the command line set the view up, what the picker holds now (the query, the order)
+//!   and the rows so far
 //! - the topic `table`: what the view is told of the rows, again whenever it changes
 //! - `query`, `order`, `term`, `fuzzy`: the rows shown, by what the person typed, the order, a
 //!   click, or how plain words are looked for
@@ -15,6 +16,7 @@
 //! - `choose`: the rows to send (and the `--expect` key they were sent with), after which the view
 //!   closes and the program writes them.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -242,6 +244,58 @@ fn close_soon(control: &ViewControl) {
     });
 }
 
+/// What `boot` answers: how the command line set the view up, and what the picker holds now.
+///
+/// The command line's order is put on the rows once, at the `first` boot. A view that begins again
+/// over a program that ran on (the terminal was started anew) is told the query, the order and how
+/// plain words are looked for as the person left them, so that its field and its headings say what
+/// the rows it is shown are narrowed and ordered by; nothing of the picker is set back for it.
+fn boot_of(picker: &mut Picker, run: &Run, first: bool, version: &str) -> Value {
+    let mut boot = json!({
+        "version": version,
+        "title": run.title,
+        "query": picker.query_text,
+        "fuzzy": picker.fuzzy,
+        "where": run.where_,
+        "confirm": run.confirm,
+        "preview": run.preview,
+        "reload": run.reload,
+        "execute": run.execute,
+        "expect": run.expect.iter().map(|name| json!({
+            "name": name,
+            "keys": crate::args::expect_keys(name),
+        })).collect::<Vec<_>>(),
+        "given": {
+            "input": run.given.input,
+            "delimiter": run.given.delimiter,
+            "read0": run.given.read0,
+            "print0": run.given.print0,
+            "field": run.given.field,
+            "format": run.given.format,
+            "output": run.given.output,
+        },
+    });
+    if first && let Some(sort) = &run.sort {
+        match query::column_named(&picker.names, &sort.column) {
+            Some(column) => picker.set_order(Some(Order {
+                column,
+                descending: sort.descending,
+            })),
+            None => {
+                boot["sort_problem"] = json!(format!(
+                    "There is no column named {} to sort by",
+                    json!(sort.column)
+                ));
+            }
+        }
+    }
+    if let Some(order) = picker.order {
+        boot["order"] = json!({ "column": order.column, "descending": order.descending });
+    }
+    boot["summary"] = picker.summary();
+    boot
+}
+
 /// The view's calls and its topic, on `options`; `control` closes the view once the person has
 /// answered.
 pub fn serve(
@@ -253,51 +307,12 @@ pub fn serve(
 ) -> Options {
     let s = shared.clone();
     let r = run.clone();
+    // Whether a view has booted: the command line sets the first one up, and no other.
+    let begun = AtomicBool::new(false);
     let options = options.call("boot", move |_params, _call: &Call| {
         let mut picker = first_rows(&s);
-        let mut boot = json!({
-            "version": version,
-            "title": r.title,
-            "query": r.query,
-            "fuzzy": r.fuzzy,
-            "where": r.where_,
-            "confirm": r.confirm,
-            "preview": r.preview,
-            "reload": r.reload,
-            "execute": r.execute,
-            "expect": r.expect.iter().map(|name| json!({
-                "name": name,
-                "keys": crate::args::expect_keys(name),
-            })).collect::<Vec<_>>(),
-            "given": {
-                "input": r.given.input,
-                "delimiter": r.given.delimiter,
-                "read0": r.given.read0,
-                "print0": r.given.print0,
-                "field": r.given.field,
-                "format": r.given.format,
-                "output": r.given.output,
-            },
-        });
-        if let Some(sort) = &r.sort {
-            match query::column_named(&picker.names, &sort.column) {
-                Some(column) => {
-                    picker.set_order(Some(Order {
-                        column,
-                        descending: sort.descending,
-                    }));
-                    boot["order"] = json!({ "column": column, "descending": sort.descending });
-                }
-                None => {
-                    boot["sort_problem"] = json!(format!(
-                        "There is no column named {} to sort by",
-                        json!(sort.column)
-                    ));
-                }
-            }
-        }
-        boot["summary"] = picker.summary();
-        Ok(boot)
+        let first = !begun.swap(true, Ordering::Relaxed);
+        Ok(boot_of(&mut picker, &r, first, version))
     });
 
     let s = shared.clone();
@@ -635,3 +650,7 @@ pub fn serve(
         Ok(json!({ "sent": count }))
     })
 }
+
+#[cfg(test)]
+#[path = "served_tests.rs"]
+mod tests;

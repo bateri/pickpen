@@ -9,6 +9,10 @@ change what the previous one did.
 
 ### Fixed
 
+- A terminal started anew over a pickpen that ran on shows the query and the order as they were
+  left. The field said the command line's words beside rows narrowed by the ones typed since, and
+  `--sort` was put back over the order chosen.
+
 - A screen reader, and an agent that reads the pane, are told what the view showed only by colour or
   by a drawn mark: the row the cursor is on, whether a row is marked and whether every row shown is,
   which way the ordered column goes, which tab of the side panel is open, which value of a column is
