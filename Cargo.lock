@@ -104,8 +104,8 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "pencere"
-version = "0.4.1"
-source = "git+https://github.com/bateri/pencere?rev=fe6f14ca05037f9655c6f78539ac3bb3bd62fbe7#fe6f14ca05037f9655c6f78539ac3bb3bd62fbe7"
+version = "0.5.0"
+source = "git+https://github.com/bateri/pencere?rev=18b6572883d66f217d06a63b3a2448f41de1dff2#18b6572883d66f217d06a63b3a2448f41de1dff2"
 dependencies = [
  "libc",
  "pencere-wire",
@@ -115,8 +115,8 @@ dependencies = [
 
 [[package]]
 name = "pencere-wire"
-version = "0.4.1"
-source = "git+https://github.com/bateri/pencere?rev=fe6f14ca05037f9655c6f78539ac3bb3bd62fbe7#fe6f14ca05037f9655c6f78539ac3bb3bd62fbe7"
+version = "0.5.0"
+source = "git+https://github.com/bateri/pencere?rev=18b6572883d66f217d06a63b3a2448f41de1dff2#18b6572883d66f217d06a63b3a2448f41de1dff2"
 dependencies = [
  "serde",
  "serde_json",
