@@ -8,13 +8,6 @@
 -- over everything (`chrome.lua`). What the keys and the mouse do is here; what that does is in
 -- `state.lua`, so that the two do the same.
 
--- Asked of the kit before anything is used that an older one does not have: where it has not, a screen
--- that says so, and nothing else.
-local needs = require("./needs")
-if not needs.met() then
-	return needs.screen()
-end
-
 local L = require("./lib")
 local state = require("./state")
 local C = require("./commands")
@@ -34,8 +27,8 @@ local started = false
 local function on_boot(boot)
 	S.boot = boot
 	S.query = boot.query or ""
-	S.out.fill = { query = S.query }
-	S.out.keyboard = { field = "query" }
+	pencere.fill("query", S.query)
+	pencere.focus("query")
 	S.panel = { open = S.width >= 1000, tab = boot.preview ~= nil and "row" or "output" }
 	S.panel_width = math.floor(math.clamp(S.width * 0.32, 300, 560))
 	if boot.order then
@@ -48,7 +41,7 @@ local function on_boot(boot)
 	A.take(boot.summary, true)
 	pencere.subscribe("table", {}, function(sum)
 		A.take(sum, false)
-		return A.reply()
+		return true
 	end)
 end
 
@@ -167,7 +160,7 @@ local function open_menu(at, items)
 			}
 		end
 	end
-	S.out.menu = { at = { x = at.x, y = at.y }, entries = entries }
+	pencere.menu({ at = { x = at.x, y = at.y }, entries = entries })
 end
 
 local function short(value)
@@ -451,12 +444,12 @@ local function palette_key(key, mods)
 			command.run()
 		end
 	elseif key == "tab" then
-		S.out.keyboard = { field = "palette" }
+		pencere.focus("palette")
 	elseif #key == 1 and not (mods and (mods.command or mods.control)) then
 		S.palette.text = S.palette.text .. key
 		S.palette.chosen = 1
-		S.out.fill = { palette = S.palette.text }
-		S.out.keyboard = { field = "palette" }
+		pencere.fill("palette", S.palette.text)
+		pencere.focus("palette")
 	end
 end
 
@@ -582,6 +575,7 @@ local function on_press(event)
 	end
 end
 
+-- Whether what the page shows changed.
 local function on_move(event)
 	local at = { x = event.x, y = event.y }
 	S.pointer = at
@@ -589,11 +583,11 @@ local function on_move(event)
 	if drag == nil then
 		local over = L.ui.hover and tostring(L.ui.hover) or ""
 		if string.find(over, "^z:") or over == "pedge" then
-			S.out.cursor = "resize_horizontal"
+			pencere.cursor("resize_horizontal")
 		elseif over == "chart" then
-			S.out.cursor = "crosshair"
+			pencere.cursor("crosshair")
 		else
-			S.out.cursor = "arrow"
+			pencere.cursor("arrow")
 		end
 		return changed
 	end
@@ -606,10 +600,10 @@ local function on_move(event)
 		end
 	elseif drag.kind == "column" then
 		S.widths[drag.column] = math.max(36, math.floor(drag.from + at.x - drag.x + 0.5))
-		S.out.cursor = "resize_horizontal"
+		pencere.cursor("resize_horizontal")
 	elseif drag.kind == "panel" then
 		S.panel_width = math.floor(math.clamp(drag.from - (at.x - drag.x), 240, math.max(S.width - 280, 240)))
-		S.out.cursor = "resize_horizontal"
+		pencere.cursor("resize_horizontal")
 	elseif drag.kind == "chart" then
 		P.drag.to = chart_fraction(at.x)
 	end
@@ -641,7 +635,7 @@ local function on_click(id, at)
 			C.open_palette()
 		elseif rest == "help" then
 			S.overlay = "help"
-			S.out.keyboard = "page"
+			pencere.focus()
 		end
 	elseif kind == "nothing" then
 		A.cancel()
@@ -731,6 +725,7 @@ local function on_scrolled(event)
 	return false
 end
 
+-- Whether a frame is worth drawing; what else the page wants is asked for where it comes up.
 local function handle(event)
 	local kind = event.type
 	if kind == "text" then
@@ -740,24 +735,18 @@ local function handle(event)
 			S.palette.text = event.text or ""
 			S.palette.chosen = 1
 		end
-		return A.reply()
-	elseif kind == "focus" then
-		return nil
+		return true
 	elseif kind == "key" then
 		on_key(event.key, event.mods)
-		return A.reply()
+		return true
 	elseif kind == "press" then
 		on_press(event)
-		return A.reply()
+		return true
 	elseif kind == "release" then
 		on_release(event)
-		return A.reply()
+		return true
 	elseif kind == "move" then
-		local changed = on_move(event)
-		local out = S.out
-		S.out = {}
-		out.redraw = changed and true or false
-		return out
+		return on_move(event)
 	elseif kind == "leave" then
 		S.pointer = nil
 		return L.ui:point(pencere.layout, nil)
@@ -769,9 +758,9 @@ local function handle(event)
 			entry.run()
 		end
 		A.keep_keyboard()
-		return A.reply()
+		return true
 	end
-	return nil
+	return false
 end
 
 return {

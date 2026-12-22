@@ -21,7 +21,8 @@ arm64 and x86_64:
 curl -fsSL https://raw.githubusercontent.com/bateri/pickpen/main/install.sh | sh
 ```
 
-To choose in a view you need a terminal that hosts pencere views: [bateri](https://github.com/bateri/bateri), from its 0.23.
+To choose in a view you need a terminal that hosts pencere views and opens `lua` 0.2 pages: a
+recent [bateri](https://github.com/bateri/bateri).
 `--where` without `--confirm` needs no terminal at all.
 
 The installer takes the newest release (or `PICKPEN_VERSION=0.1.0`), checks it against the

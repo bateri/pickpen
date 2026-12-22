@@ -243,32 +243,6 @@ end
 
 -- ---- the tests ----------------------------------------------------------------------------------------------
 
-t.test("a kit that cannot say what it has, or lacks what the page uses, gets a screen that says to update", function()
-	-- The `pencere` of an older kit: what it had, and not what it did not.
-	local function without(lacks)
-		return function(real)
-			return setmetatable({}, {
-				__index = function(_, name)
-					if name == "has" and lacks == "has" then
-						return nil
-					elseif name == "has" then
-						return function(what)
-							return what ~= lacks and real.has(what)
-						end
-					end
-					return real[name]
-				end,
-			})
-		end
-	end
-	for _, lacks in ipairs({ "has", "element.layer" }) do
-		local k = kit.start(PRELUDE, PAGE, without(lacks))
-		k:render(W, H, 100)
-		t.eq(#k:calls_of("boot"), 0, "the page asks nothing of its program")
-		t.has(texts(k), "This version of pickpen needs a newer version of the application: please update it.")
-	end
-end)
-
 t.test("the page asks its program what it is, listens to the rows, and shows them", function()
 	local k = kit.start(PRELUDE, PAGE)
 	k:render(W, H, 100)
@@ -542,6 +516,24 @@ t.test("a pick of a menu that is not the one shown does nothing", function()
 	act(k, { type = "menu", serial = first.menu.serial, index = 1 })
 	act(k, { type = "menu", serial = 99, index = 1 })
 	t.eq(#k:calls_of("mark"), calls + 1)
+end)
+
+t.test("⌘C copies the row the program gives, and Send closes the view once the program has the rows", function()
+	local k = opened()
+	k:event({ type = "key", key = "c", mods = { command = true } })
+	t.eq(k:answer("copy_row", { text = "api-1 Running 53m" }).copy, "api-1 Running 53m")
+	k:render(W, H, 101)
+	t.has(texts(k), "Copied the row")
+	k:event({ type = "key", key = "enter", mods = {} })
+	t.eq(k:answer("choose", { sent = 1 }).close, true)
+end)
+
+t.test("the pointer is what the element under it is for", function()
+	local k = opened()
+	for id, shape in pairs({ ["z:1"] = "resize_horizontal", pedge = "resize_horizontal", ["r:1"] = "arrow" }) do
+		k.hit_id = id
+		t.eq(k:event({ type = "move", x = 100, y = 100 }).cursor, shape, id)
+	end
 end)
 
 t.test("only the rows in sight are made, however many there are", function()

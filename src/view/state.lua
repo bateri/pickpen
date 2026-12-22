@@ -55,8 +55,6 @@ local S = {
 	preview_key = nil,
 	-- Timers: a thing asked for once the person has rested a moment, by name -> { at =, run = }.
 	timers = {},
-	-- What the reply to the event the page is answering says besides drawing again.
-	out = {},
 }
 
 -- ---- talking to the program ----------------------------------------------------------------------
@@ -69,25 +67,17 @@ local function list(items)
 end
 A.list = list
 
--- The reply to the event or the message being answered: drawn again, with what the actions said.
-function A.reply()
-	local out = S.out
-	S.out = {}
-	out.redraw = true
-	return out
-end
-
 -- The keyboard goes back to what the person types in (the palette's field while it is up).
 function A.keep_keyboard()
 	if S.overlay == "palette" then
-		S.out.keyboard = { field = "palette" }
+		pencere.focus("palette")
 	elseif S.overlay == nil then
-		S.out.keyboard = { field = "query" }
+		pencere.focus("query")
 	end
 end
 
 -- Asks the program; `done(result)` is called with what it answered, and an error is said in a toast
--- (or by `failed(err)`).
+-- (or by `failed(err)`). Either way the page is drawn again.
 local function ask(method, params, done, failed)
 	return pencere.call(method, params or {}, function(result, err)
 		if err then
@@ -99,7 +89,7 @@ local function ask(method, params, done, failed)
 		elseif done then
 			done(result)
 		end
-		return A.reply()
+		return true
 	end)
 end
 A.ask = ask
@@ -196,7 +186,7 @@ function A.take(sum, from_top)
 	if sum.query ~= nil and sum.query ~= S.query then
 		-- The program wrote into the query (a click on a value, a drag across the chart).
 		S.query = sum.query
-		S.out.fill = { query = sum.query }
+		pencere.fill("query", sum.query)
 	end
 	-- The panel asks again for what it shows of rows that changed.
 	if S.facet and (sum.layout ~= (old and old.layout) or sum.total ~= (old and old.total)) then
@@ -306,7 +296,7 @@ function A.set_query(text, fill)
 	end
 	S.query = text
 	if fill then
-		S.out.fill = { query = text }
+		pencere.fill("query", text)
 	end
 	if querying then
 		query_waiting = true
@@ -587,7 +577,7 @@ function A.send(id, key)
 	S.sending = true
 	S.overlay = nil
 	ask("choose", fields_param(params), function()
-		S.out.close = true
+		pencere.close()
 	end, function(err)
 		S.sending = false
 		A.toast(err.message or "The rows could not be sent", "bad")
@@ -647,10 +637,10 @@ function A.cancel()
 	S.sending = true
 	S.overlay = nil
 	ask("cancel", {}, function()
-		S.out.close = true
+		pencere.close()
 	end, function()
 		-- A program that cannot be told is left by closing the view: that sends nothing too.
-		S.out.close = true
+		pencere.close()
 	end)
 end
 
@@ -730,7 +720,7 @@ function A.want_output()
 end
 
 function A.copy(text, what)
-	S.out.copy = text
+	pencere.copy(text)
 	A.toast("Copied " .. what)
 end
 

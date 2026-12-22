@@ -246,7 +246,7 @@ C.COMMANDS = {
 		keys = { "F1" },
 		run = function()
 			S.overlay = "help"
-			S.out.keyboard = "page"
+			pencere.focus()
 		end,
 	},
 	{
@@ -332,8 +332,8 @@ end
 function C.open_palette()
 	S.overlay = "palette"
 	S.palette = { text = "", chosen = 1 }
-	S.out.fill = { palette = "" }
-	S.out.keyboard = { field = "palette" }
+	pencere.fill("palette", "")
+	pencere.focus("palette")
 end
 
 -- The palette's commands: the fixed ones, how words are looked for, and one for each thing a

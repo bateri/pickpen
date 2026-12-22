@@ -7,6 +7,10 @@ change what the previous one did.
 
 ## [Unreleased]
 
+### Changed
+
+- **Needs a bateri that opens `lua` 0.2 pages.**
+
 ### Fixed
 
 - A terminal started anew over a pickpen that ran on shows the query and the order as they were
@@ -20,8 +24,7 @@ change what the previous one did.
   The command palette and the sheet of keys are read as dialogs, with the rows behind them left out of
   what is read, and the dimmed part around them is not read (it was an unnamed button). The box over
   the rows is "mixed" while some rows are marked, and the lines that resize a column and the panel are
-  sliders with a name. A pencere too old for this shows a screen that says to update bateri, instead of
-  a page that does not run.
+  sliders with a name.
 
 ## [0.2.0] - 2026-11-09
 
